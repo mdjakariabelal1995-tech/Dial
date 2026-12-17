@@ -17,6 +17,16 @@ class ContactsFragment : Fragment() {
     private lateinit var list: ListView
     private val numbers = mutableListOf<String>()
 
+    companion object {
+        fun newInstance(starred: Boolean): ContactsFragment {
+            val f = ContactsFragment()
+            val b = Bundle()
+            b.putBoolean("starred", starred)
+            f.arguments = b
+            return f
+        }
+    }
+
     private val permLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             if (ok) load()
@@ -44,9 +54,11 @@ class ContactsFragment : Fragment() {
         val labels = mutableListOf<String>()
         val nameCol = ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
         val numCol = ContactsContract.CommonDataKinds.Phone.NUMBER
+        val onlyStarred = arguments?.getBoolean("starred") == true
+        val selection = if (onlyStarred) "starred=1" else null
         val cursor = requireContext().contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(nameCol, numCol), null, null, "$nameCol COLLATE NOCASE ASC"
+            arrayOf(nameCol, numCol), selection, null, "$nameCol COLLATE NOCASE ASC"
         )
         cursor?.use {
             while (it.moveToNext()) {
