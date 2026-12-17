@@ -1,11 +1,13 @@
 package com.example.ipdialer
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Button
+import android.widget.PopupMenu
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -15,22 +17,51 @@ import androidx.fragment.app.Fragment
 
 class MainActivity : AppCompatActivity() {
     private var pendingNumber: String? = null
+    private lateinit var tabs: List<TextView>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        findViewById<Button>(R.id.tabDialpad).setOnClickListener { show(DialpadFragment()) }
-        findViewById<Button>(R.id.tabContacts).setOnClickListener { show(ContactsFragment()) }
-        findViewById<Button>(R.id.tabRecents).setOnClickListener { show(RecentsFragment()) }
+        val tabFav = findViewById<TextView>(R.id.tabFavorites)
+        val tabRecents = findViewById<TextView>(R.id.tabRecents)
+        val tabDialpad = findViewById<TextView>(R.id.tabDialpad)
+        val tabContacts = findViewById<TextView>(R.id.tabContacts)
+        tabs = listOf(tabFav, tabRecents, tabDialpad, tabContacts)
 
-        if (savedInstanceState == null) show(DialpadFragment())
+        tabFav.setOnClickListener { open(ContactsFragment.newInstance(true), tabFav) }
+        tabRecents.setOnClickListener { open(RecentsFragment(), tabRecents) }
+        tabDialpad.setOnClickListener { open(DialpadFragment(), tabDialpad) }
+        tabContacts.setOnClickListener { open(ContactsFragment.newInstance(false), tabContacts) }
+
+        findViewById<TextView>(R.id.menuButton).setOnClickListener { anchor ->
+            val popup = PopupMenu(this, anchor)
+            popup.menu.add("Settings")
+            popup.setOnMenuItemClickListener {
+                startActivity(Intent(this, SettingsActivity::class.java))
+                true
+            }
+            popup.show()
+        }
+
+        if (savedInstanceState == null) open(DialpadFragment(), tabDialpad)
     }
 
-    private fun show(fragment: Fragment) {
+    override fun onResume() {
+        super.onResume()
+        val prefs = getSharedPreferences("sip", Context.MODE_PRIVATE)
+        val user = prefs.getString("username", "") ?: ""
+        findViewById<TextView>(R.id.sipStatus).text =
+            if (user.isEmpty()) "Smart Dialer" else user
+    }
+
+    private fun open(fragment: Fragment, tab: TextView) {
         supportFragmentManager.beginTransaction()
             .replace(R.id.container, fragment)
             .commit()
+        for (t in tabs) {
+            t.setTextColor(if (t == tab) 0xFF03A9F4.toInt() else 0xFFFFFFFF.toInt())
+        }
     }
 
     fun startCall(number: String) {
@@ -40,7 +71,14 @@ class MainActivity : AppCompatActivity() {
                 if (which == 0) {
                     simCall(number)
                 } else {
-                    Toast.makeText(this, "IP call is not ready yet", Toast.LENGTH_SHORT).show()
+                    val server = getSharedPreferences("sip", Context.MODE_PRIVATE)
+                        .getString("server", "") ?: ""
+                    val msg = if (server.isEmpty()) {
+                        "আগে ৩ ডট মেনু > Settings-এ SIP বসান"
+                    } else {
+                        "IP কল ইঞ্জিন পরের ধাপে যোগ হবে"
+                    }
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
                 }
             }
             .show()
